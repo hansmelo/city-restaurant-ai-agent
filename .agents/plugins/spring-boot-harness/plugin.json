@@ -1,0 +1,6 @@
+{
+  "name": "spring-boot-harness",
+  "displayName": "Spring Boot Unhobbled Harness",
+  "version": "0.2.0",
+  "description": "Unhobbled Spring Boot 4.2 harness: optional fresh-context adversarial reviewer and zero-handoff Spring Boot checklist skill."
+}

@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if ! command -v java >/dev/null 2>&1; then
+  echo "[Git Pre-Commit Gate] ERROR: JDK 21+ is not installed or not in PATH." >&2
+  echo "Install JDK 21+ so Spotless, PMD, SpotBugs/FindSecBugs, ArchUnit, and >=80% JaCoCo coverage can be verified before committing." >&2
+  exit 1
+fi
+
+echo "[Git Pre-Commit Gate] Verifying format (Spotless), static quality (PMD/CPD), SAST (SpotBugs/FindSecBugs), Clean Architecture (ArchUnit), and >=80% JaCoCo coverage..."
+./mvnw spotless:check pmd:check pmd:cpd-check test jacoco:report jacoco:check spotbugs:check
+
+if command -v trivy >/dev/null 2>&1; then
+  echo "[Git Pre-Commit Gate] Running Trivy HIGH/CRITICAL vulnerability and secret scan..."
+  trivy fs --scanners vuln,secret --severity HIGH,CRITICAL --exit-code 1 .
+fi
+
+echo "[Git Pre-Commit Gate] All checks passed!"

@@ -1,0 +1,16 @@
+{
+  "git-quality-gate": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./hooks/pre-command-gate.sh",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if ! command -v java >/dev/null 2>&1; then
+  echo "[Git Pre-Push Gate] ERROR: JDK 21+ is not installed or not in PATH." >&2
+  echo "Install JDK 21+ so './mvnw verify' (including OWASP CVSS >= 7.0 gate and >=80% coverage) can run before pushing." >&2
+  exit 1
+fi
+
+echo "[Git Pre-Push Gate] Running full './mvnw verify' (Integration/Slice tests + >=80% JaCoCo coverage + OWASP CVSS >= 7.0 CVE gate + PMD + SpotBugs)..."
+./mvnw verify
+
+echo "[Git Pre-Push Gate] All verification gates passed!"

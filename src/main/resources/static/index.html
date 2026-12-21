@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>City Restaurant & Favorites AI Concierge</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">🍽️ AI</span>
+      <div>
+        <h1 id="ui-title">City Restaurant & Favorites AI</h1>
+        <p id="ui-subtitle">Spring AI + Vector DB • Google Maps Best Reviews by Zone</p>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="auth-box">
+        <label for="auth-user" id="lbl-account">Account</label>
+        <select id="auth-preset" aria-label="Account Preset">
+          <option value="foodie:foodie123">foodie (demo)</option>
+          <option value="maria:maria123">maria (tenant 2)</option>
+        </select>
+      </div>
+
+      <div class="lang-switch" role="group" aria-label="Language Switcher">
+        <button id="btn-lang-en" class="lang-btn active" type="button">EN 🇺🇸</button>
+        <button id="btn-lang-pt" class="lang-btn" type="button">PT-BR 🇧🇷</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="toolbar">
+    <div class="city-field">
+      <label for="city-input" id="lbl-city">City</label>
+      <input id="city-input" type="text" value="São Paulo" />
+    </div>
+
+    <div class="zone-group">
+      <span class="zone-caption" id="lbl-zones">Explore Zone:</span>
+      <div class="zone-pills">
+        <button class="zone-pill" data-zone="NORTH" type="button" id="zone-north">North</button>
+        <button class="zone-pill" data-zone="SOUTH" type="button" id="zone-south">South</button>
+        <button class="zone-pill active" data-zone="EAST" type="button" id="zone-east">East</button>
+        <button class="zone-pill" data-zone="WEST" type="button" id="zone-west">West</button>
+      </div>
+    </div>
+
+    <div class="toolbar-actions">
+      <button id="btn-explore-zone" class="btn-secondary" type="button">Search Zone</button>
+      <button id="btn-sync-maps" class="btn-ghost" type="button">Sync Google Maps</button>
+    </div>
+  </section>
+
+  <main class="workspace">
+    <!-- Left Column: Spring AI Chat & Vector Search Results -->
+    <section class="panel chat-panel">
+      <div class="panel-header">
+        <h2 id="lbl-chat-heading">Ask the Restaurant AI Agent</h2>
+        <span class="pill-tag" id="lbl-vector-badge">Vector DB + Google Maps</span>
+      </div>
+
+      <div class="quick-prompts" id="quick-prompts"></div>
+
+      <div class="chat-feed" id="chat-feed" aria-live="polite"></div>
+
+      <form id="chat-form" class="chat-input-bar">
+        <input
+          id="chat-input"
+          type="text"
+          autocomplete="off"
+          required
+          placeholder="Ask for top Google Maps restaurants in North, South, East, or West..."
+        />
+        <button id="btn-send" class="btn-primary" type="submit">Ask AI</button>
+      </form>
+    </section>
+
+    <!-- Right Column: Log Visit + Meal Eaten & Favorites List -->
+    <aside class="panel favorites-panel">
+      <div class="panel-header">
+        <h2 id="lbl-fav-heading">My Visits & Favorite Restaurants</h2>
+        <span class="count-pill" id="fav-count">0</span>
+      </div>
+
+      <form id="visit-form" class="visit-form">
+        <h3 id="lbl-form-title">Save My Restaurant Visit & Meal</h3>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="v-restaurant" id="lbl-v-restaurant">Restaurant</label>
+            <input id="v-restaurant" type="text" required maxlength="180" />
+          </div>
+          <div class="field field-small">
+            <label for="v-zone" id="lbl-v-zone">Zone</label>
+            <select id="v-zone">
+              <option value="NORTH" id="opt-north">North</option>
+              <option value="SOUTH" id="opt-south">South</option>
+              <option value="EAST" id="opt-east" selected>East</option>
+              <option value="WEST" id="opt-west">West</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="v-meal" id="lbl-v-meal">Meal I Ate</label>
+          <input id="v-meal" type="text" required maxlength="240" />
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="v-address" id="lbl-v-address">Location / Address</label>
+            <input id="v-address" type="text" required maxlength="320" />
+          </div>
+          <div class="field field-small">
+            <label for="v-rating" id="lbl-v-rating">My Rating</label>
+            <select id="v-rating">
+              <option value="5">5 ★</option>
+              <option value="4">4 ★</option>
+              <option value="3">3 ★</option>
+              <option value="2">2 ★</option>
+              <option value="1">1 ★</option>
+            </select>
+          </div>
+        </div>
+
+        <input id="v-maps-url" type="hidden" />
+
+        <div class="field">
+          <label for="v-comment" id="lbl-v-comment">My Review</label>
+          <textarea id="v-comment" rows="2" required maxlength="1000"></textarea>
+        </div>
+
+        <button id="btn-save-visit" class="btn-primary full-width" type="submit">
+          Save Visit to My Favorites
+        </button>
+      </form>
+
+      <div class="favorites-list-header">
+        <h3 id="lbl-saved-list">Saved Favorites</h3>
+        <button id="btn-refresh-favs" class="btn-link" type="button">Refresh</button>
+      </div>
+      <div id="favorites-list" class="favorites-list"></div>
+    </aside>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+spring:
+  application:
+    name: city-restaurant-ai-agent
+  datasource:
+    url: jdbc:h2:mem:restaurantdb;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+  messages:
+    basename: messages
+    encoding: UTF-8
+
+app:
+  default-city: ${APP_DEFAULT_CITY:São Paulo}
+  vector-store:
+    type: ${APP_VECTOR_STORE_TYPE:simple}
+    dimensions: 768
+  ai:
+    gemini:
+      api-key: ${GEMINI_API_KEY:}
+      chat-model: ${GEMINI_CHAT_MODEL:gemini-2.5-flash}
+      embedding-model: ${GEMINI_EMBEDDING_MODEL:gemini-embedding-001}
+      temperature: 0.3
+  google-maps:
+    api-key: ${GOOGLE_MAPS_API_KEY:}
+    base-url: https://places.googleapis.com
+    connect-timeout-ms: 3000
+    read-timeout-ms: 5000
+  demo-users:
+    enabled: ${APP_DEMO_USERS_ENABLED:true}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never

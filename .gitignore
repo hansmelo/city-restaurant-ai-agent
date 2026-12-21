@@ -1,0 +1,38 @@
+# Compiled class files & build outputs
+target/
+*.class
+*.jar
+*.war
+*.nar
+*.ear
+*.zip
+*.tar.gz
+*.rar
+hs_err_pid*
+replay_pid*
+
+# Maven Wrapper jar (auto-downloaded by ./mvnw)
+.mvn/wrapper/maven-wrapper.jar
+
+# IDEs & Editors
+.idea/
+*.iws
+*.iml
+*.ipr
+.vscode/
+.project
+.classpath
+.settings/
+
+# OS & Local Secrets
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+application-local.yml
+application-local.properties
+
+# Local Agent Scratch / Unshared Overrides
+.claude/settings.local.json
+CLAUDE.local.md
