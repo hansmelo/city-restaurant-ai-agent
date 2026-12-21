@@ -2,7 +2,9 @@
 
 🇺🇸 **English** | 🇧🇷 **[Leia em Português (README.pt-BR.md)](README.pt-BR.md)**
 
-Built on top of [`hansmelo/spring-boot-harness`](https://github.com/hansmelo/spring-boot-harness), this application is a **Clean Architecture Spring Boot 4.2 + Spring AI 2.0** restaurant concierge agent backed by a **Vector Database (`pgvector` / `SimpleVectorStore`)**, **Google Maps (Places API v1)**, and a **tenant-scoped personal Visit & Favorite Meals journal**—with full **English (`en`)** and **Brazilian Portuguese (`pt-BR`)** support across the AI Agent, REST API, and Web UI.
+Built on top of [`hansmelo/spring-boot-harness`](https://github.com/hansmelo/spring-boot-harness), this application is a **Clean Architecture Spring Boot 4.2 + Spring AI 2.0** restaurant concierge agent backed by a **Vector Database (`pgvector` / `SimpleVectorStore`)**, **Google Maps (Places API v1)**, **Micrometer LLM Usage Telemetry**, and a **tenant-scoped personal Visit & Favorite Meals journal**—with full **English (`en`)** and **Brazilian Portuguese (`pt-BR`)** support across the AI Agent, REST API, and Web UI.
+
+![Spring AI Restaurant & Favorites Agent Architecture](docs/images/city-restaurant-ai-agent-architecture-en.jpg)
 
 ---
 
@@ -21,7 +23,9 @@ Built on top of [`hansmelo/spring-boot-harness`](https://github.com/hansmelo/spr
 4. **Bilingual English & Portuguese (`EN` / `PT-BR`)**
    - One-click **EN 🇺🇸 / PT-BR 🇧🇷** switcher in the Web UI (`http://localhost:8080`).
    - Automatic prompt language detection + `Accept-Language` / `language` support on every endpoint and RFC 7807 `ProblemDetail` error response.
-5. **Unhobbled `spring-boot-harness` Quality & Security Gates**
+5. **Live LLM & Embedding Usage Monitoring**
+   - Tracks prompt, completion, total, and embedding tokens, live vs. fallback chat calls, average latency, and estimated USD cost—displayed live in the Web UI (`GET /api/v1/monitoring/llm-usage`) and exported to Spring Boot Actuator / Micrometer (`/actuator/metrics/llm.tokens.total`, `/actuator/metrics/llm.chat.requests`, `/actuator/metrics/llm.chat.latency`).
+6. **Unhobbled `spring-boot-harness` Quality & Security Gates**
    - Enforces **ArchUnit** (`CleanArchTest`), **Spotless** (`google-java-format` AOSP), **JaCoCo >= 80%** instruction & branch coverage, **PMD + CPD**, and **SpotBugs + FindSecBugs** at `git commit`, `git push`, and CI.
 
 ---

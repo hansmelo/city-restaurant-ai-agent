@@ -14,9 +14,11 @@ import com.example.restaurant.domain.model.CityZone;
 import com.example.restaurant.domain.model.DomainValidationException;
 import com.example.restaurant.domain.model.FavoriteVisitReview;
 import com.example.restaurant.domain.model.GeoLocation;
+import com.example.restaurant.domain.model.LlmUsageSnapshot;
 import com.example.restaurant.domain.model.Restaurant;
 import com.example.restaurant.domain.port.FavoriteReviewRepositoryPort;
 import com.example.restaurant.domain.port.GooglePlacesPort;
+import com.example.restaurant.domain.port.LlmUsageMonitorPort;
 import com.example.restaurant.domain.port.RestaurantAiAgentPort;
 import com.example.restaurant.domain.port.RestaurantVectorPort;
 import java.time.Clock;
@@ -40,6 +42,7 @@ class UseCasesUnitTest {
     @Mock private GooglePlacesPort googlePlacesPort;
     @Mock private FavoriteReviewRepositoryPort favoriteRepository;
     @Mock private RestaurantAiAgentPort aiAgentPort;
+    @Mock private LlmUsageMonitorPort llmUsageMonitorPort;
 
     @Test
     void discoverySortsByBestGoogleRatingAndAutoSyncsWhenEmpty() {
@@ -169,6 +172,28 @@ class UseCasesUnitTest {
                 .isInstanceOf(DomainValidationException.class);
         assertThatThrownBy(() -> useCase.askAgent("alice", null, null, null, "en"))
                 .isInstanceOf(DomainValidationException.class);
+
+        LlmUsageSnapshot snap =
+                new LlmUsageSnapshot(
+                        "gemini-2.5-flash",
+                        "gemini-embedding-001",
+                        true,
+                        2,
+                        0,
+                        0,
+                        10,
+                        300,
+                        150,
+                        450,
+                        800,
+                        420.0,
+                        410.0,
+                        0.00015,
+                        NOW);
+        when(llmUsageMonitorPort.currentSnapshot()).thenReturn(snap);
+        LlmUsageMonitoringUseCase monitoringUseCase =
+                new LlmUsageMonitoringUseCase(llmUsageMonitorPort);
+        assertThat(monitoringUseCase.getUsageSnapshot()).isEqualTo(snap);
     }
 
     private static Restaurant sampleRestaurant(

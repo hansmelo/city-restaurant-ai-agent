@@ -252,4 +252,37 @@ class DomainModelsUnitTest {
                                         List.of()))
                 .isInstanceOf(DomainValidationException.class);
     }
+
+    @Test
+    void llmUsageSnapshotValidatesInvariants() {
+        LlmUsageSnapshot snap =
+                new LlmUsageSnapshot(
+                        "gemini-2.5-flash",
+                        "gemini-embedding-001",
+                        true,
+                        3,
+                        1,
+                        0,
+                        12,
+                        400,
+                        200,
+                        600,
+                        900,
+                        512.4,
+                        480.0,
+                        0.000198,
+                        NOW);
+        assertThat(snap.totalTokens()).isEqualTo(600);
+
+        assertThatThrownBy(
+                        () ->
+                                new LlmUsageSnapshot(
+                                        " ", "emb", false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, NOW))
+                .isInstanceOf(DomainValidationException.class);
+        assertThatThrownBy(
+                        () ->
+                                new LlmUsageSnapshot(
+                                        "chat", "", false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, NOW))
+                .isInstanceOf(DomainValidationException.class);
+    }
 }

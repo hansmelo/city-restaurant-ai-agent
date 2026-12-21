@@ -29,6 +29,12 @@
       mealPrefix: "🍽️ Meal: ",
       deleteBtn: "Remove",
       emptyFavs: "No favorite visits saved yet. Click 'Log My Meal' on any restaurant or fill the form above!",
+      telemetryTitle: "LLM Monitoring:",
+      mTokens: "Tokens (In / Out / Total):",
+      mRequests: "Chats (Live / Fallback):",
+      mEmbeddings: "Embeddings (Calls / Tok):",
+      mLatency: "Avg Latency:",
+      mCost: "Est. Cost:",
       welcome: "Welcome! Pick a city zone (North, South, East, West) or ask me in English or Portuguese for the best-reviewed Google Maps restaurants—and tell me what you ate when you visit one so I can keep your favorites list!",
       syncDone: "Google Maps sync completed for ",
       prompts: [
@@ -67,6 +73,12 @@
       mealPrefix: "🍽️ Prato: ",
       deleteBtn: "Remover",
       emptyFavs: "Nenhum favorito salvo ainda. Clique em 'Registrar Visita' em um restaurante ou preencha o formulário acima!",
+      telemetryTitle: "Monitoramento LLM:",
+      mTokens: "Tokens (Ent / Saída / Total):",
+      mRequests: "Chats (Live / Local):",
+      mEmbeddings: "Embeddings (Chamadas / Tok):",
+      mLatency: "Latência Média:",
+      mCost: "Custo Est.:",
       welcome: "Bem-vindo! Escolha uma zona da cidade (Norte, Sul, Leste, Oeste) ou peça os restaurantes mais bem avaliados no Google Maps — e registre sua avaliação com o prato que você comeu para montar sua lista de favoritos!",
       syncDone: "Sincronização com Google Maps concluída para ",
       prompts: [
@@ -126,6 +138,12 @@
     el("btn-save-visit").textContent = t.saveVisitBtn;
     el("lbl-saved-list").textContent = t.savedList;
     el("btn-refresh-favs").textContent = t.refresh;
+    el("lbl-telemetry-title").textContent = t.telemetryTitle;
+    el("lbl-m-tokens").textContent = t.mTokens;
+    el("lbl-m-requests").textContent = t.mRequests;
+    el("lbl-m-embeddings").textContent = t.mEmbeddings;
+    el("lbl-m-latency").textContent = t.mLatency;
+    el("lbl-m-cost").textContent = t.mCost;
 
     el("btn-lang-en").classList.toggle("active", currentLang === "en");
     el("btn-lang-pt").classList.toggle("active", currentLang === "pt");
@@ -248,6 +266,7 @@
     if (data.referencedFavorites && data.referencedFavorites.length > 0) {
       loadFavorites();
     }
+    loadLlmUsage();
   }
 
   async function searchSelectedZone() {
@@ -269,6 +288,7 @@
         ? `Melhores restaurantes no Google Maps em ${city} (${zoneLabel}):`
         : `Top Google Maps restaurants in ${city} (${zoneLabel}):`;
     appendMessage("agent", header, list);
+    loadLlmUsage();
   }
 
   async function syncGoogleMapsZone() {
@@ -300,6 +320,22 @@
           ? `GOOGLE_MAPS_API_KEY não configurada — usando catálogo vetorial local para ${zoneLabel}.`
           : `GOOGLE_MAPS_API_KEY not configured — using local Vector DB catalog for ${zoneLabel}.`;
     appendMessage("agent", note, synced);
+    loadLlmUsage();
+  }
+
+  async function loadLlmUsage() {
+    const res = await fetch("/api/v1/monitoring/llm-usage", {
+      headers: authHeaders()
+    });
+    if (!res.ok) return;
+    const m = await res.json();
+    el("llm-status-dot").classList.toggle("live", Boolean(m.liveGeminiActive));
+    el("val-llm-model").textContent = `${m.chatModel} • ${m.embeddingModel}`;
+    el("val-m-tokens").textContent = `${m.promptTokens} / ${m.completionTokens} / ${m.totalTokens}`;
+    el("val-m-requests").textContent = `${m.liveChatRequests} / ${m.fallbackChatRequests}`;
+    el("val-m-embeddings").textContent = `${m.embeddingCalls} / ${m.embeddingTokens}`;
+    el("val-m-latency").textContent = `${Number(m.averageLatencyMs).toFixed(0)} ms`;
+    el("val-m-cost").textContent = `$${Number(m.estimatedCostUsd).toFixed(6)}`;
   }
 
   async function loadFavorites() {
@@ -394,6 +430,7 @@
   el("btn-explore-zone").addEventListener("click", () => searchSelectedZone());
   el("btn-sync-maps").addEventListener("click", () => syncGoogleMapsZone());
   el("btn-refresh-favs").addEventListener("click", () => loadFavorites());
+  el("btn-refresh-metrics").addEventListener("click", () => loadLlmUsage());
 
   el("chat-form").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -433,4 +470,5 @@
   applyTranslations();
   appendMessage("agent", I18N[currentLang].welcome);
   searchSelectedZone();
+  loadLlmUsage();
 })();

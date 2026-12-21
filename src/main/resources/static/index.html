@@ -54,6 +54,38 @@
     </div>
   </section>
 
+  <!-- Live LLM & Embedding Usage Monitoring Strip -->
+  <section class="telemetry-bar" aria-label="LLM Usage Monitoring">
+    <div class="telemetry-title">
+      <span class="status-dot" id="llm-status-dot"></span>
+      <strong id="lbl-telemetry-title">LLM Monitoring:</strong>
+      <span id="val-llm-model" class="telemetry-model">—</span>
+    </div>
+    <div class="telemetry-metrics">
+      <div class="metric-chip">
+        <span class="metric-label" id="lbl-m-tokens">Tokens (In / Out / Total)</span>
+        <strong id="val-m-tokens">0 / 0 / 0</strong>
+      </div>
+      <div class="metric-chip">
+        <span class="metric-label" id="lbl-m-requests">Chat Calls (Live / Fallback)</span>
+        <strong id="val-m-requests">0 / 0</strong>
+      </div>
+      <div class="metric-chip">
+        <span class="metric-label" id="lbl-m-embeddings">Embeddings (Calls / Tokens)</span>
+        <strong id="val-m-embeddings">0 / 0</strong>
+      </div>
+      <div class="metric-chip">
+        <span class="metric-label" id="lbl-m-latency">Avg Latency</span>
+        <strong id="val-m-latency">0 ms</strong>
+      </div>
+      <div class="metric-chip">
+        <span class="metric-label" id="lbl-m-cost">Est. Cost</span>
+        <strong id="val-m-cost">$0.000000</strong>
+      </div>
+      <button id="btn-refresh-metrics" class="btn-link" type="button">↻</button>
+    </div>
+  </section>
+
   <main class="workspace">
     <!-- Left Column: Spring AI Chat & Vector Search Results -->
     <section class="panel chat-panel">

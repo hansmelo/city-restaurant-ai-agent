@@ -21,7 +21,9 @@ Construído sobre a base [`hansmelo/spring-boot-harness`](https://github.com/han
 4. **Interface Web, API e Mensagens em Português e Inglês (`PT-BR` / `EN`)**
    - Seletor instantâneo **PT-BR 🇧🇷 / EN 🇺🇸** na interface web (`http://localhost:8080`).
    - Detecção automática de idioma no chat, suporte ao cabeçalho `Accept-Language` e erros RFC 7807 (`ProblemDetail`) traduzidos.
-5. **Governança e Qualidade `spring-boot-harness`**
+5. **Monitoramento de Uso de LLM & Embeddings em Tempo Real**
+   - Contabiliza tokens de entrada, saída, total e embeddings, chamadas live vs. fallback local, latência média e custo estimado em USD — exibidos ao vivo na interface web (`GET /api/v1/monitoring/llm-usage`) e exportados via Spring Boot Actuator / Micrometer (`/actuator/metrics/llm.tokens.total`, `/actuator/metrics/llm.chat.requests`, `/actuator/metrics/llm.chat.latency`).
+6. **Governança e Qualidade `spring-boot-harness`**
    - Validação determinística com **ArchUnit** (`CleanArchTest`), **Spotless** (`google-java-format`), **JaCoCo >= 80%** (instruções e branches), **PMD + CPD** e **SpotBugs + FindSecBugs**.
 
 ---

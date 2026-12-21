@@ -61,6 +61,7 @@ public final class SpringAiRestaurantAgentAdapter implements RestaurantAiAgentPo
     private final Supplier<ChatModel> chatModelSupplier;
     private final RestaurantDiscoveryUseCase discoveryUseCase;
     private final Supplier<FavoriteReviewUseCase> favoriteUseCaseSupplier;
+    private final Supplier<MicrometerLlmUsageTracker> usageTrackerSupplier;
     private final MessageSource messageSource;
 
     @Autowired
@@ -68,11 +69,13 @@ public final class SpringAiRestaurantAgentAdapter implements RestaurantAiAgentPo
             ObjectProvider<ChatModel> chatModelProvider,
             RestaurantDiscoveryUseCase discoveryUseCase,
             ObjectProvider<FavoriteReviewUseCase> favoriteUseCaseProvider,
+            ObjectProvider<MicrometerLlmUsageTracker> usageTrackerProvider,
             MessageSource messageSource) {
         this(
                 Objects.requireNonNull(chatModelProvider)::getIfAvailable,
                 discoveryUseCase,
                 Objects.requireNonNull(favoriteUseCaseProvider)::getObject,
+                Objects.requireNonNull(usageTrackerProvider)::getIfAvailable,
                 messageSource);
     }
 
@@ -80,10 +83,12 @@ public final class SpringAiRestaurantAgentAdapter implements RestaurantAiAgentPo
             Supplier<ChatModel> chatModelSupplier,
             RestaurantDiscoveryUseCase discoveryUseCase,
             Supplier<FavoriteReviewUseCase> favoriteUseCaseSupplier,
+            Supplier<MicrometerLlmUsageTracker> usageTrackerSupplier,
             MessageSource messageSource) {
         this.chatModelSupplier = Objects.requireNonNull(chatModelSupplier);
         this.discoveryUseCase = Objects.requireNonNull(discoveryUseCase);
         this.favoriteUseCaseSupplier = Objects.requireNonNull(favoriteUseCaseSupplier);
+        this.usageTrackerSupplier = Objects.requireNonNull(usageTrackerSupplier);
         this.messageSource = Objects.requireNonNull(messageSource);
     }
 
@@ -113,8 +118,13 @@ public final class SpringAiRestaurantAgentAdapter implements RestaurantAiAgentPo
                 new RestaurantAgentTools(
                         userId, city, language, discoveryUseCase, favoriteUseCaseSupplier);
         String systemPrompt = buildSystemPrompt(city, zoneFilter, language);
+        MicrometerLlmUsageTracker tracker = usageTrackerSupplier.get();
+        ChatModel instrumentedModel =
+                tracker != null
+                        ? prompt -> tracker.trackChatCall(() -> chatModel.call(prompt))
+                        : chatModel;
         String answer =
-                ChatClient.create(chatModel)
+                ChatClient.create(instrumentedModel)
                         .prompt()
                         .system(systemPrompt)
                         .user(message)
@@ -139,6 +149,10 @@ public final class SpringAiRestaurantAgentAdapter implements RestaurantAiAgentPo
 
     private AgentChatReply runLocalBilingualOrchestrator(
             String userId, String message, String city, CityZone zoneFilter, AppLanguage language) {
+        MicrometerLlmUsageTracker tracker = usageTrackerSupplier.get();
+        if (tracker != null) {
+            tracker.recordFallbackChat();
+        }
         Locale locale = language.toLocale();
 
         if (SAVE_VISIT_VERB.matcher(message).find() && SAVE_VISIT_DETAIL.matcher(message).find()) {

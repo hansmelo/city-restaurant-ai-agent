@@ -1,12 +1,17 @@
 package com.example.restaurant.infrastructure.ai;
 
 import com.google.genai.Client;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.BiConsumer;
+import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.AbstractEmbeddingModel;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.embedding.EmbeddingRequest;
 import org.springframework.ai.embedding.EmbeddingResponse;
+import org.springframework.ai.embedding.EmbeddingResponseMetadata;
 import org.springframework.ai.google.genai.GoogleGenAiChatModel;
 import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import org.springframework.ai.google.genai.embedding.GoogleGenAiEmbeddingConnectionDetails;
@@ -31,7 +36,17 @@ public class SpringAiInfrastructureConfig {
     public EmbeddingModel embeddingModel(
             @Value("${app.ai.gemini.api-key:}") String geminiApiKey,
             @Value("${app.ai.gemini.embedding-model:gemini-embedding-001}") String modelName,
-            @Value("${app.vector-store.dimensions:768}") int dimensions) {
+            @Value("${app.vector-store.dimensions:768}") int dimensions,
+            ObjectProvider<MicrometerLlmUsageTracker> trackerProvider) {
+        Objects.requireNonNull(trackerProvider);
+        BiConsumer<Boolean, Integer> recorder =
+                (live, tokens) -> {
+                    MicrometerLlmUsageTracker tracker = trackerProvider.getIfAvailable();
+                    if (tracker != null) {
+                        tracker.recordEmbeddingCall(live, tokens);
+                    }
+                };
+
         DeterministicMultilingualEmbeddingModel fallback =
                 new DeterministicMultilingualEmbeddingModel(dimensions);
         if (geminiApiKey != null && !geminiApiKey.isBlank()) {
@@ -46,19 +61,26 @@ public class SpringAiInfrastructureConfig {
                             .build();
             GoogleGenAiTextEmbeddingModel primary =
                     new GoogleGenAiTextEmbeddingModel(connectionDetails, options);
-            return wrapWithFallback(primary, fallback, dimensions);
+            return wrapWithFallbackAndTelemetry(primary, fallback, dimensions, true, recorder);
         }
-        return fallback;
+        return wrapWithFallbackAndTelemetry(fallback, fallback, dimensions, false, recorder);
     }
 
-    static EmbeddingModel wrapWithFallback(
-            EmbeddingModel primary, EmbeddingModel fallback, int dimensions) {
+    static EmbeddingModel wrapWithFallbackAndTelemetry(
+            EmbeddingModel primary,
+            EmbeddingModel fallback,
+            int dimensions,
+            boolean livePrimary,
+            BiConsumer<Boolean, Integer> recorder) {
         return new AbstractEmbeddingModel() {
             @Override
             public float[] embed(Document document) {
                 try {
-                    return primary.embed(document);
+                    float[] vector = primary.embed(document);
+                    recorder.accept(livePrimary, estimateDocTokens(document));
+                    return vector;
                 } catch (RuntimeException ex) {
+                    recorder.accept(false, 0);
                     return fallback.embed(document);
                 }
             }
@@ -66,8 +88,11 @@ public class SpringAiInfrastructureConfig {
             @Override
             public EmbeddingResponse call(EmbeddingRequest request) {
                 try {
-                    return primary.call(request);
+                    EmbeddingResponse response = primary.call(request);
+                    recorder.accept(livePrimary, extractEmbeddingTokens(request, response));
+                    return response;
                 } catch (RuntimeException ex) {
+                    recorder.accept(false, 0);
                     return fallback.call(request);
                 }
             }
@@ -77,6 +102,23 @@ public class SpringAiInfrastructureConfig {
                 return dimensions;
             }
         };
+    }
+
+    private static int estimateDocTokens(Document doc) {
+        String text = (doc != null && doc.getText() != null) ? doc.getText() : "";
+        return Math.max(1, text.length() / 4);
+    }
+
+    private static int extractEmbeddingTokens(
+            EmbeddingRequest request, EmbeddingResponse response) {
+        EmbeddingResponseMetadata meta = response.getMetadata();
+        Usage usage = meta != null ? meta.getUsage() : null;
+        if (usage != null && usage.getTotalTokens() != null && usage.getTotalTokens() > 0) {
+            return usage.getTotalTokens();
+        }
+        List<String> instructions = request.getInstructions();
+        int chars = instructions.stream().filter(Objects::nonNull).mapToInt(String::length).sum();
+        return Math.max(1, chars / 4);
     }
 
     @Bean

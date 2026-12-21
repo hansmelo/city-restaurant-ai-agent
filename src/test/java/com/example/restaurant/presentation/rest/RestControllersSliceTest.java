@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.example.restaurant.application.FavoriteReviewNotFoundException;
 import com.example.restaurant.application.FavoriteReviewUseCase;
+import com.example.restaurant.application.LlmUsageMonitoringUseCase;
 import com.example.restaurant.application.RestaurantChatUseCase;
 import com.example.restaurant.application.RestaurantDiscoveryUseCase;
 import com.example.restaurant.domain.model.AgentChatReply;
@@ -20,6 +21,7 @@ import com.example.restaurant.domain.model.AppLanguage;
 import com.example.restaurant.domain.model.CityZone;
 import com.example.restaurant.domain.model.FavoriteVisitReview;
 import com.example.restaurant.domain.model.GeoLocation;
+import com.example.restaurant.domain.model.LlmUsageSnapshot;
 import com.example.restaurant.domain.model.Restaurant;
 import com.example.restaurant.infrastructure.security.SecurityConfig;
 import java.time.Instant;
@@ -39,7 +41,8 @@ import org.springframework.web.client.RestClientException;
 @WebMvcTest({
     RestaurantController.class,
     FavoriteReviewController.class,
-    RestaurantAgentChatController.class
+    RestaurantAgentChatController.class,
+    LlmMonitoringController.class
 })
 @Import({SecurityConfig.class, GlobalExceptionHandler.class})
 class RestControllersSliceTest {
@@ -51,6 +54,7 @@ class RestControllersSliceTest {
     @MockitoBean private RestaurantDiscoveryUseCase discoveryUseCase;
     @MockitoBean private FavoriteReviewUseCase favoriteReviewUseCase;
     @MockitoBean private RestaurantChatUseCase chatUseCase;
+    @MockitoBean private LlmUsageMonitoringUseCase monitoringUseCase;
 
     @Test
     void unauthenticatedApiRequestsReturn401ForBrowserAndAjax() throws Exception {
@@ -248,6 +252,31 @@ class RestControllersSliceTest {
                                 .content("{\"message\":\"Hello\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.detectedZone").isEmpty());
+
+        LlmUsageSnapshot snapshot =
+                new LlmUsageSnapshot(
+                        "gemini-2.5-flash",
+                        "gemini-embedding-001",
+                        true,
+                        5,
+                        1,
+                        0,
+                        16,
+                        500,
+                        250,
+                        750,
+                        1200,
+                        615.2,
+                        590.0,
+                        0.000249,
+                        NOW);
+        when(monitoringUseCase.getUsageSnapshot()).thenReturn(snapshot);
+
+        mockMvc.perform(get("/api/v1/monitoring/llm-usage"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.chatModel").value("gemini-2.5-flash"))
+                .andExpect(jsonPath("$.totalTokens").value(750))
+                .andExpect(jsonPath("$.liveGeminiActive").value(true));
     }
 
     private static Restaurant sampleRestaurant() {

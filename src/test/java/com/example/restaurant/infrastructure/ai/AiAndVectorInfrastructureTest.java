@@ -11,10 +11,12 @@ import com.example.restaurant.domain.model.AgentChatReply;
 import com.example.restaurant.domain.model.AppLanguage;
 import com.example.restaurant.domain.model.CityZone;
 import com.example.restaurant.domain.model.FavoriteVisitReview;
+import com.example.restaurant.domain.model.LlmUsageSnapshot;
 import com.example.restaurant.domain.model.Restaurant;
 import com.example.restaurant.domain.port.FavoriteReviewRepositoryPort;
 import com.example.restaurant.domain.port.GooglePlacesPort;
 import com.example.restaurant.infrastructure.config.ClockConfig;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -25,6 +27,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.metadata.ChatResponseMetadata;
+import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
@@ -46,6 +50,8 @@ class AiAndVectorInfrastructureTest {
     private RestaurantDiscoveryUseCase discoveryUseCase;
     private FavoriteReviewUseCase favoriteUseCase;
     private ResourceBundleMessageSource messageSource;
+    private SimpleMeterRegistry meterRegistry;
+    private MicrometerLlmUsageTracker usageTracker;
 
     @BeforeEach
     void setUp() {
@@ -88,6 +94,15 @@ class AiAndVectorInfrastructureTest {
         messageSource = new ResourceBundleMessageSource();
         messageSource.setBasename("messages");
         messageSource.setDefaultEncoding("UTF-8");
+
+        meterRegistry = new SimpleMeterRegistry();
+        usageTracker =
+                new MicrometerLlmUsageTracker(
+                        singleObjectProvider(meterRegistry),
+                        Clock.fixed(NOW, ZoneOffset.UTC),
+                        "test-gemini-key",
+                        "gemini-2.5-flash",
+                        "gemini-embedding-001");
     }
 
     @Test
@@ -164,6 +179,7 @@ class AiAndVectorInfrastructureTest {
                         emptyProvider,
                         discoveryUseCase,
                         singleObjectProvider(favoriteUseCase),
+                        singleObjectProvider(usageTracker),
                         messageSource);
 
         AgentChatReply askZonePt =
@@ -244,6 +260,26 @@ class AiAndVectorInfrastructureTest {
 
     @Test
     void springAiChatClientIntegrationUsesConfiguredChatModelAndHandlesBlankReply() {
+        ChatResponseMetadata metadata =
+                ChatResponseMetadata.builder()
+                        .usage(
+                                new Usage() {
+                                    @Override
+                                    public Integer getPromptTokens() {
+                                        return 140;
+                                    }
+
+                                    @Override
+                                    public Integer getCompletionTokens() {
+                                        return 60;
+                                    }
+
+                                    @Override
+                                    public Object getNativeUsage() {
+                                        return null;
+                                    }
+                                })
+                        .build();
         ChatModel stubModel =
                 (Prompt prompt) ->
                         new ChatResponse(
@@ -251,12 +287,14 @@ class AiAndVectorInfrastructureTest {
                                         new Generation(
                                                 new AssistantMessage(
                                                         "Top pick in East Zone: Coco Bambu"
-                                                                + " (4.8★)!"))));
+                                                                + " (4.8★)!"))),
+                                metadata);
         SpringAiRestaurantAgentAdapter agent =
                 new SpringAiRestaurantAgentAdapter(
                         singleObjectProvider(stubModel),
                         discoveryUseCase,
                         singleObjectProvider(favoriteUseCase),
+                        singleObjectProvider(usageTracker),
                         messageSource);
 
         AgentChatReply reply =
@@ -276,6 +314,7 @@ class AiAndVectorInfrastructureTest {
                         singleObjectProvider(blankModel),
                         discoveryUseCase,
                         singleObjectProvider(favoriteUseCase),
+                        emptyObjectProvider(),
                         messageSource);
         AgentChatReply fallbackReply =
                 blankAgent.chat("alice", "Melhores da zona sul", "São Paulo", null, AppLanguage.PT);
@@ -289,6 +328,7 @@ class AiAndVectorInfrastructureTest {
                         singleObjectProvider(failingModel),
                         discoveryUseCase,
                         singleObjectProvider(favoriteUseCase),
+                        singleObjectProvider(usageTracker),
                         messageSource);
         assertThat(
                         resilientAgent
@@ -300,20 +340,75 @@ class AiAndVectorInfrastructureTest {
                                         AppLanguage.EN)
                                 .recommendedRestaurants())
                 .isNotEmpty();
+
+        usageTracker.recordEmbeddingCall(true, 100);
+        LlmUsageSnapshot snapshot = usageTracker.currentSnapshot();
+        assertThat(snapshot.liveGeminiActive()).isTrue();
+        assertThat(snapshot.liveChatRequests()).isEqualTo(1);
+        assertThat(snapshot.failedChatRequests()).isEqualTo(1);
+        assertThat(snapshot.fallbackChatRequests()).isEqualTo(1);
+        assertThat(snapshot.promptTokens()).isEqualTo(140);
+        assertThat(snapshot.completionTokens()).isEqualTo(60);
+        assertThat(snapshot.totalTokens()).isEqualTo(200);
+        assertThat(snapshot.embeddingTokens()).isEqualTo(100);
+        assertThat(snapshot.estimatedCostUsd()).isPositive();
+        assertThat(meterRegistry.find("llm.tokens.total").counter().count()).isEqualTo(200.0);
     }
 
     @Test
     void infrastructureConfigCreatesFallbackAndGeminiBeansAndValidatesPgVectorJdbc() {
         SpringAiInfrastructureConfig config = new SpringAiInfrastructureConfig();
-        EmbeddingModel emb = config.embeddingModel("", "text-embedding-004", 64);
+        EmbeddingModel emb =
+                config.embeddingModel(
+                        "", "text-embedding-004", 64, singleObjectProvider(usageTracker));
         assertThat(emb.dimensions()).isEqualTo(64);
         assertThat(emb.embed("seafood camarão")).hasSize(64);
+        assertThat(emb.embed(new Document("local doc"))).hasSize(64);
 
         EmbeddingModel geminiEmb =
-                config.embeddingModel("dummy-gemini-key", "gemini-embedding-001", 64);
+                config.embeddingModel(
+                        "dummy-gemini-key",
+                        "gemini-embedding-001",
+                        64,
+                        singleObjectProvider(usageTracker));
         assertThat(geminiEmb.dimensions()).isEqualTo(64);
         assertThat(geminiEmb.embed("fallback when offline")).hasSize(64);
         assertThat(geminiEmb.embed(new Document("doc fallback"))).hasSize(64);
+
+        EmbeddingModel workingPrimary =
+                SpringAiInfrastructureConfig.wrapWithFallbackAndTelemetry(
+                        new DeterministicMultilingualEmbeddingModel(64),
+                        new DeterministicMultilingualEmbeddingModel(64),
+                        64,
+                        true,
+                        usageTracker::recordEmbeddingCall);
+        assertThat(workingPrimary.embed("live primary success")).hasSize(64);
+        assertThat(workingPrimary.embed(new Document("live doc success"))).hasSize(64);
+
+        EmbeddingModel noTrackerEmb =
+                config.embeddingModel("", "text-embedding-004", 64, emptyObjectProvider());
+        assertThat(noTrackerEmb.embed("no tracker")).hasSize(64);
+
+        MicrometerLlmUsageTracker localTracker =
+                new MicrometerLlmUsageTracker(
+                        emptyObjectProvider(),
+                        Clock.fixed(NOW, ZoneOffset.UTC),
+                        "",
+                        "gemini-2.5-flash",
+                        "gemini-embedding-001");
+        localTracker.recordFallbackChat();
+        localTracker.recordEmbeddingCall(false, 0);
+        localTracker.trackChatCall(
+                () -> new ChatResponse(List.of(new Generation(new AssistantMessage("ok")))));
+        assertThatThrownBy(
+                        () ->
+                                localTracker.trackChatCall(
+                                        () -> {
+                                            throw new IllegalStateException("fail");
+                                        }))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(localTracker.currentSnapshot().liveGeminiActive()).isFalse();
+        assertThat(localTracker.currentSnapshot().failedChatRequests()).isEqualTo(1);
 
         ChatModel geminiChat =
                 config.googleGenAiChatModel("dummy-gemini-key", "gemini-2.5-flash", 0.2);
