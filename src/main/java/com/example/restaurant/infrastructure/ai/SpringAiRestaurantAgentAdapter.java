@@ -17,6 +17,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.ChatOptions;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
@@ -118,11 +121,7 @@ public final class SpringAiRestaurantAgentAdapter implements RestaurantAiAgentPo
                 new RestaurantAgentTools(
                         userId, city, language, discoveryUseCase, favoriteUseCaseSupplier);
         String systemPrompt = buildSystemPrompt(city, zoneFilter, language);
-        MicrometerLlmUsageTracker tracker = usageTrackerSupplier.get();
-        ChatModel instrumentedModel =
-                tracker != null
-                        ? prompt -> tracker.trackChatCall(() -> chatModel.call(prompt))
-                        : chatModel;
+        ChatModel instrumentedModel = instrumentChatModel(chatModel, usageTrackerSupplier.get());
         String answer =
                 ChatClient.create(instrumentedModel)
                         .prompt()
@@ -145,6 +144,23 @@ public final class SpringAiRestaurantAgentAdapter implements RestaurantAiAgentPo
                 effectiveZone,
                 tools.collectedRestaurants(),
                 tools.collectedFavorites());
+    }
+
+    static ChatModel instrumentChatModel(ChatModel delegate, MicrometerLlmUsageTracker tracker) {
+        if (tracker == null) {
+            return delegate;
+        }
+        return new ChatModel() {
+            @Override
+            public ChatResponse call(Prompt prompt) {
+                return tracker.trackChatCall(() -> delegate.call(prompt));
+            }
+
+            @Override
+            public ChatOptions getOptions() {
+                return delegate.getOptions();
+            }
+        };
     }
 
     private AgentChatReply runLocalBilingualOrchestrator(

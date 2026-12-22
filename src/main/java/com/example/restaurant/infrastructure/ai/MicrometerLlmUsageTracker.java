@@ -55,7 +55,7 @@ public class MicrometerLlmUsageTracker implements LlmUsageMonitorPort {
             ObjectProvider<MeterRegistry> meterRegistryProvider,
             Clock clock,
             @Value("${app.ai.gemini.api-key:}") String geminiApiKey,
-            @Value("${app.ai.gemini.chat-model:gemini-2.5-flash}") String chatModel,
+            @Value("${app.ai.gemini.chat-model:gemini-3.5-flash-lite}") String chatModel,
             @Value("${app.ai.gemini.embedding-model:gemini-embedding-001}") String embeddingModel) {
         this(
                 Objects.requireNonNull(meterRegistryProvider)::getIfAvailable,

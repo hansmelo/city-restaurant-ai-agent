@@ -305,6 +305,9 @@ class AiAndVectorInfrastructureTest {
                         CityZone.EAST,
                         AppLanguage.EN);
         assertThat(reply.answer()).contains("Coco Bambu");
+        ChatModel wrapped =
+                SpringAiRestaurantAgentAdapter.instrumentChatModel(stubModel, usageTracker);
+        assertThat(wrapped.getOptions()).isNotNull();
 
         ChatModel blankModel =
                 (Prompt prompt) ->

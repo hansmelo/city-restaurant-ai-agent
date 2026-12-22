@@ -147,7 +147,7 @@ public class SpringAiInfrastructureConfig {
     @ConditionalOnProperty(prefix = "app.ai.gemini", name = "api-key")
     public ChatModel googleGenAiChatModel(
             @Value("${app.ai.gemini.api-key}") String geminiApiKey,
-            @Value("${app.ai.gemini.chat-model:gemini-2.5-flash}") String chatModelName,
+            @Value("${app.ai.gemini.chat-model:gemini-3.5-flash-lite}") String chatModelName,
             @Value("${app.ai.gemini.temperature:0.3}") double temperature) {
         Client client = Client.builder().apiKey(geminiApiKey.trim()).build();
         GoogleGenAiChatOptions options =
